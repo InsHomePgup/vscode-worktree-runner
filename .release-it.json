@@ -13,7 +13,8 @@
     "release": false
   },
   "hooks": {
-    "before:init": ["pnpm check"]
+    "before:init": ["pnpm check"],
+    "after:bump": ["pnpm package"]
   },
   "plugins": {
     "@release-it/conventional-changelog": {

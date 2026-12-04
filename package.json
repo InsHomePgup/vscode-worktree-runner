@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "publisher": "worktree-runner",
   "license": "MIT",
+  "packageManager": "pnpm@12.15.0",
   "icon": "resources/icon.png",
   "galleryBanner": {
     "color": "#0F172A",
@@ -60,7 +61,9 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "package": "pnpm build:prod && vsce package --no-dependencies",
     "release": "release-it",
-    "release:dry": "release-it --dry-run"
+    "release:dry": "release-it --dry-run",
+    "publish:vscode": "vsce publish --no-dependencies",
+    "publish:ovsx": "npx ovsx publish"
   },
   "dependencies": {
     "jsonc-parser": "^3.3.1"

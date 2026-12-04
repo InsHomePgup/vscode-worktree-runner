@@ -1,6 +1,5 @@
 # Worktree Script Runner
 
-[![CI](https://github.com/InsHomePgup/vscode-worktree-runner/actions/workflows/ci.yml/badge.svg)](https://github.com/InsHomePgup/vscode-worktree-runner/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![VS Code](https://img.shields.io/badge/VS%20Code-%5E1.93.0-007ACC.svg)](https://code.visualstudio.com/)
 

@@ -61,7 +61,7 @@ tests/          # Vitest unit & bundle smoke tests
 
 ## Releasing
 
-This project uses `release-it` with `@release-it/conventional-changelog` for versioning and changelog generation, paired with `.github/workflows/release.yml` for publishing:
+This project uses `release-it` with `@release-it/conventional-changelog` for local versioning, `.vsix` packaging, and changelog generation:
 
 1. Preview the next version bump and `CHANGELOG.md` diff:
    ```bash
@@ -71,8 +71,13 @@ This project uses `release-it` with `@release-it/conventional-changelog` for ver
    ```bash
    pnpm release
    ```
-   This runs `pnpm check`, bumps `package.json`, updates `CHANGELOG.md`, commits `chore(release): vX.Y.Z`, creates tag `vX.Y.Z`, and pushes `main` and the tag.
-3. Pushing a `v*` tag triggers GitHub Actions to build the `.vsix`, publish to VS Code Marketplace / Open VSX (when `VSCE_PAT` / `OVSX_PAT` secrets are configured), and create a GitHub Release using the matching `CHANGELOG.md` notes.
+   This runs `pnpm check`, bumps `package.json`, builds `vscode-worktree-runner-X.Y.Z.vsix` via `pnpm package`, updates `CHANGELOG.md`, commits `chore(release): vX.Y.Z`, creates tag `vX.Y.Z`, and pushes `main` and the tag.
+3. Publish the packaged `.vsix` to extension marketplaces and GitHub Releases as needed:
+   ```bash
+   pnpm publish:vscode
+   pnpm publish:ovsx vscode-worktree-runner-X.Y.Z.vsix
+   gh release create vX.Y.Z vscode-worktree-runner-X.Y.Z.vsix --title vX.Y.Z --notes-file <(git show vX.Y.Z:CHANGELOG.md)
+   ```
 
 ## Code of Conduct
 
