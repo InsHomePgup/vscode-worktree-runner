@@ -3,6 +3,7 @@
 !resources/**
 !package.json
 !README.md
+!CHANGELOG.md
 !LICENSE
 .vscode/**
 src/**

@@ -190,7 +190,7 @@ vscode-worktree-runner/
 - [ ] 实现 `PackageJsonReader`（读取 `scripts`、优先脚本排序）
 - [ ] 实现 `ProcessManager`（专用终端 Run / Stop / Restart / Focus、`node_modules` 缺失提示）
 - [ ] 实现 `WorktreeTreeProvider`、QuickPick 命令与 StatusBar 状态栏计数
-- [ ] 编写单元测试并本地打包 `.vsix` 在当前 `xc-course-dashboard-vue` 的 3 个 worktree 上实测验证
+- [ ] 编写单元测试并本地打包 `.vsix` 在多 worktree 仓库上实测验证
 
 ### Phase 2：工作流增强
 - [ ] 实现 `RunningTreeProvider` 与 `Stop All` 命令
