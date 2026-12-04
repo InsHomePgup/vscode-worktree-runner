@@ -1,0 +1,16 @@
+**
+!dist/extension.js
+!resources/**
+!package.json
+!README.md
+!LICENSE
+.vscode/**
+src/**
+tests/**
+docs/**
+node_modules/**
+*.vsix
+*.config.*
+tsconfig.json
+pnpm-lock.yaml
+pnpm-workspace.yaml

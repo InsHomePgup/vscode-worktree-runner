@@ -1,0 +1,338 @@
+{
+  "name": "vscode-worktree-runner",
+  "displayName": "Worktree Script Runner",
+  "description": "Auto-discover Git worktrees, detect package managers, and run package.json scripts in dedicated terminals.",
+  "version": "0.1.0",
+  "publisher": "worktree-runner",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.93.0"
+  },
+  "extensionKind": [
+    "workspace"
+  ],
+  "categories": [
+    "Other",
+    "SCM Providers"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/package.json",
+    "onView:worktreeRunner.worktrees",
+    "onView:worktreeRunner.running"
+  ],
+  "main": "./dist/extension.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "build:prod": "node esbuild.config.mjs --production",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package": "pnpm build:prod && vsce package --no-dependencies --allow-missing-repository --no-rewrite-relative-links"
+  },
+  "dependencies": {
+    "jsonc-parser": "^3.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^22.10.5",
+    "@types/vscode": "^1.93.0",
+    "@vscode/vsce": "^3.2.2",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.18.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^2.1.8"
+  },
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "worktreeRunner",
+          "title": "Worktree Runner",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "worktreeRunner": [
+        {
+          "id": "worktreeRunner.worktrees",
+          "name": "Worktrees & Scripts"
+        },
+        {
+          "id": "worktreeRunner.running",
+          "name": "Running Processes"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "worktreeRunner.worktrees",
+        "contents": "No Git worktrees with workspace folders were found.\nOpen a Git repository or .code-workspace containing Git worktrees.\n[Refresh Worktrees](command:worktreeRunner.refresh)"
+      },
+      {
+        "view": "worktreeRunner.running",
+        "contents": "No scripts are currently running.\n[Run a Script](command:worktreeRunner.runScript)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "worktreeRunner.refresh",
+        "title": "Refresh Worktrees",
+        "category": "Worktree Runner",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "worktreeRunner.runScript",
+        "title": "Run Script",
+        "category": "Worktree Runner",
+        "icon": "$(play)"
+      },
+      {
+        "command": "worktreeRunner.stopScript",
+        "title": "Stop Script",
+        "category": "Worktree Runner",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "worktreeRunner.restartScript",
+        "title": "Restart Script",
+        "category": "Worktree Runner",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "worktreeRunner.focusTerminal",
+        "title": "Focus Script Terminal",
+        "category": "Worktree Runner",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "worktreeRunner.stopAll",
+        "title": "Stop All Running Scripts",
+        "category": "Worktree Runner",
+        "icon": "$(stop-circle)"
+      },
+      {
+        "command": "worktreeRunner.installDependencies",
+        "title": "Install Dependencies",
+        "category": "Worktree Runner",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "worktreeRunner.openTerminal",
+        "title": "Open in Integrated Terminal",
+        "category": "Worktree Runner",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "worktreeRunner.openInNewWindow",
+        "title": "Open Worktree in New Window",
+        "category": "Worktree Runner",
+        "icon": "$(empty-window)"
+      },
+      {
+        "command": "worktreeRunner.copyPath",
+        "title": "Copy Worktree Path",
+        "category": "Worktree Runner",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "worktreeRunner.pinScript",
+        "title": "Pin Script",
+        "category": "Worktree Runner",
+        "icon": "$(pin)"
+      },
+      {
+        "command": "worktreeRunner.unpinScript",
+        "title": "Unpin Script",
+        "category": "Worktree Runner",
+        "icon": "$(pinned)"
+      },
+      {
+        "command": "worktreeRunner.syncCodeWorkspace",
+        "title": "Sync .code-workspace Folders",
+        "category": "Worktree Runner",
+        "icon": "$(sync)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "worktreeRunner.runScript",
+          "when": "view == worktreeRunner.worktrees",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.refresh",
+          "when": "view == worktreeRunner.worktrees",
+          "group": "navigation@2"
+        },
+        {
+          "command": "worktreeRunner.syncCodeWorkspace",
+          "when": "view == worktreeRunner.worktrees",
+          "group": "navigation@3"
+        },
+        {
+          "command": "worktreeRunner.stopAll",
+          "when": "view == worktreeRunner.running",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.refresh",
+          "when": "view == worktreeRunner.running",
+          "group": "navigation@2"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "worktreeRunner.runScript",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:idle/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.focusTerminal",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:running/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.restartScript",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:running/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "worktreeRunner.stopScript",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:running/",
+          "group": "navigation@3"
+        },
+        {
+          "command": "worktreeRunner.pinScript",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:.*:unpinned$/",
+          "group": "1_pin@1"
+        },
+        {
+          "command": "worktreeRunner.unpinScript",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^script:.*:pinned$/",
+          "group": "1_pin@1"
+        },
+        {
+          "command": "worktreeRunner.openTerminal",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.installDependencies",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "navigation@2"
+        },
+        {
+          "command": "worktreeRunner.openTerminal",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "1_actions@1"
+        },
+        {
+          "command": "worktreeRunner.installDependencies",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "1_actions@2"
+        },
+        {
+          "command": "worktreeRunner.openInNewWindow",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "2_workspace@1"
+        },
+        {
+          "command": "worktreeRunner.copyPath",
+          "when": "view == worktreeRunner.worktrees && viewItem =~ /^worktree/",
+          "group": "2_workspace@2"
+        },
+        {
+          "command": "worktreeRunner.focusTerminal",
+          "when": "view == worktreeRunner.running && viewItem == runningProcess",
+          "group": "navigation@1"
+        },
+        {
+          "command": "worktreeRunner.restartScript",
+          "when": "view == worktreeRunner.running && viewItem == runningProcess",
+          "group": "navigation@2"
+        },
+        {
+          "command": "worktreeRunner.stopScript",
+          "when": "view == worktreeRunner.running && viewItem == runningProcess",
+          "group": "navigation@3"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Worktree Script Runner",
+      "properties": {
+        "worktreeRunner.defaultPackageManager": {
+          "type": "string",
+          "enum": [
+            "npm",
+            "pnpm",
+            "yarn",
+            "bun",
+            "deno"
+          ],
+          "default": "npm",
+          "description": "Fallback package manager when neither packageManager field nor lockfiles are detected."
+        },
+        "worktreeRunner.packageManagerOverride": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "npm",
+            "pnpm",
+            "yarn",
+            "bun",
+            "deno"
+          ],
+          "default": "auto",
+          "description": "Force a specific package manager instead of auto-detecting."
+        },
+        "worktreeRunner.preferredScripts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "dev",
+            "serve",
+            "start",
+            "preview",
+            "build",
+            "test"
+          ],
+          "description": "Scripts sorted near the top of each worktree's script list."
+        },
+        "worktreeRunner.pinnedScripts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "default": {},
+          "description": "Pinned scripts keyed by worktree path, branch label, or '*' for all worktrees."
+        },
+        "worktreeRunner.checkNodeModulesBeforeRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check if node_modules exists before running scripts (excluding Deno) and offer to install dependencies."
+        },
+        "worktreeRunner.revealTerminalOnRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically focus the script's terminal when starting or restarting."
+        },
+        "worktreeRunner.workspaceSyncIncludeMain": {
+          "type": "boolean",
+          "default": true,
+          "description": "Include the main worktree folder when syncing .code-workspace folders."
+        }
+      }
+    }
+  }
+}
