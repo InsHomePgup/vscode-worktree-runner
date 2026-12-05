@@ -2,7 +2,7 @@
   "name": "vscode-worktree-runner",
   "displayName": "Git Worktree Script Runner",
   "description": "Auto-discover Git worktrees, detect npm/pnpm/yarn/bun/deno, and run package.json scripts in dedicated terminals.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "inshomepgup",
   "license": "MIT",
   "packageManager": "pnpm@12.15.0",

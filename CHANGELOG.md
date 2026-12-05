@@ -3,6 +3,12 @@
 All notable changes to **Worktree Script Runner** will be documented in this file.
 
 
+## [0.3.0](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.2.0...v0.3.0) (2026-12-05)
+
+### Features
+
+* add automatic .code-workspace sync and prune removed worktrees ([3bc8995](https://github.com/InsHomePgup/vscode-worktree-runner/commit/3bc8995dd499808b0449eebcdeaa232bac196982))
+
 ## [0.2.0](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.2...v0.2.0) (2026-12-05)
 
 ### Features
