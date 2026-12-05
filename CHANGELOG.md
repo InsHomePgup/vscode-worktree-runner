@@ -3,6 +3,12 @@
 All notable changes to **Worktree Script Runner** will be documented in this file.
 
 
+## [0.2.0](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.2...v0.2.0) (2026-12-05)
+
+### Features
+
+* add empty-state diagnostics and Remote-WSL guidance ([aacf48b](https://github.com/InsHomePgup/vscode-worktree-runner/commit/aacf48b1b0df547da9c0608d927fd3376a8dd4d3))
+
 ## [0.1.2](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.1...v0.1.2) (2026-12-05)
 
 ### Documentation
