@@ -3,6 +3,12 @@
 All notable changes to **Worktree Script Runner** will be documented in this file.
 
 
+## [0.1.2](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.1...v0.1.2) (2026-12-05)
+
+### Documentation
+
+* specify keyboard shortcuts for Reload Window ([b87079b](https://github.com/InsHomePgup/vscode-worktree-runner/commit/b87079bbd8f3ce680ff3f95bdb98778fd3729641))
+
 ## [0.1.1](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.0...v0.1.1) (2026-12-05)
 
 ### Documentation
