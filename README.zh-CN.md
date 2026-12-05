@@ -13,7 +13,7 @@
 ## 快速上手
 
 1. **安装**：从 [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inshomepgup.vscode-worktree-runner) 或 [Open VSX](https://open-vsx.org/extension/inshomepgup/vscode-worktree-runner)（Cursor / Windsurf / VSCodium / Trae）安装，或执行 `code --install-extension inshomepgup.vscode-worktree-runner`。
-2. **Reload Window**：命令面板执行 `Developer: Reload Window` 重新加载窗口。
+2. **Reload Window**：按 `Ctrl + Shift + P`（Windows/Linux）或 `Cmd + Shift + P`（macOS），输入并执行 `Developer: Reload Window`。
 3. **运行 Workspace 里的多个项目**：打开左侧 **Worktree Runner** 侧边栏，一键运行、重启或停止各个 Worktree 下的脚本（自动识别包管理器、独立命名终端，缺 `node_modules` 时支持一键安装并启动）。
 
 ## Vite 多 Worktree 端口配置示例

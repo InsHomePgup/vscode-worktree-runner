@@ -13,7 +13,7 @@ Visually and quickly run each branch's project across your Git worktrees.
 ## Quick Start
 
 1. **Install** from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inshomepgup.vscode-worktree-runner), [Open VSX](https://open-vsx.org/extension/inshomepgup/vscode-worktree-runner) (Cursor / Windsurf / VSCodium / Trae), or `code --install-extension inshomepgup.vscode-worktree-runner`.
-2. **Reload Window** via Command Palette (`Developer: Reload Window`).
+2. **Reload Window** — press `Ctrl + Shift + P` (Windows/Linux) or `Cmd + Shift + P` (macOS), then run `Developer: Reload Window`.
 3. **Run multiple projects in your workspace** — open the **Worktree Runner** sidebar and click **▶** to run, restart, or stop scripts across every worktree (dedicated named terminals, auto package manager detection, and 1-click install if `node_modules` is missing).
 
 ## Vite Multi-Worktree Port Example
