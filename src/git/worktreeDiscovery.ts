@@ -2,9 +2,36 @@ import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
-import type { DiscoveredRepo, DiscoveredWorktree, WorktreeRaw } from '../types';
+import type {
+  DiscoveredRepo,
+  DiscoveredWorktree,
+  DiscoveryResult,
+  EmptyDiscoveryReason,
+  WorktreeRaw,
+} from '../types';
 
 const execFileAsync = promisify(execFile);
+
+const WSL_UNC_PATH_RE =
+  /^(?:(?:\\\\|\/\/)\?(?:\\|\/)UNC(?:\\|\/)|(?:\\\\|\/\/))(?:wsl\.localhost|wsl\$)(?:\\|\/)[^\\/]+/i;
+
+export type GitRunner = (cwd: string, args: string[]) => Promise<string>;
+
+export interface GitDiscoveryOptions {
+  log?: (message: string) => void;
+  runGit?: GitRunner;
+  workspaceFilePath?: string;
+}
+
+type GitErrorKind = 'notRepo' | 'dubiousOwnership' | 'gitNotFound' | 'gitError';
+
+/**
+ * Return true if `targetPath` points into a WSL distribution via a Windows UNC path
+ * (`\\wsl.localhost\...`, `\\wsl$\...`, forward-slash, or `\\?\UNC\...` variants).
+ */
+export function isWslUncPath(targetPath: string): boolean {
+  return Boolean(targetPath) && WSL_UNC_PATH_RE.test(targetPath);
+}
 
 /**
  * Normalize a filesystem path to its canonical realpath where possible,
@@ -91,38 +118,103 @@ export function parseWorktreeListPorcelain(output: string): WorktreeRaw[] {
   return entries;
 }
 
-async function runGit(cwd: string, args: string[]): Promise<string> {
+function extractExecErrorText(error: unknown): { code?: string; text: string } {
+  if (error && typeof error === 'object') {
+    const err = error as { code?: unknown; stderr?: unknown; message?: unknown };
+    const parts: string[] = [];
+    if (typeof err.stderr === 'string' && err.stderr.trim()) {
+      parts.push(err.stderr.trim());
+    } else if (Buffer.isBuffer(err.stderr)) {
+      const stderrText = err.stderr.toString('utf8').trim();
+      if (stderrText) {
+        parts.push(stderrText);
+      }
+    }
+    if (typeof err.message === 'string' && err.message.trim()) {
+      parts.push(err.message.trim());
+    }
+    return {
+      code: typeof err.code === 'string' ? err.code : undefined,
+      text: parts.join(' | ') || String(error),
+    };
+  }
+  return { text: String(error) };
+}
+
+function classifyGitError(error: unknown): GitErrorKind {
+  const { code, text } = extractExecErrorText(error);
+  if (code === 'ENOENT' || /\bENOENT\b/.test(text)) {
+    return 'gitNotFound';
+  }
+  if (/dubious ownership/i.test(text)) {
+    return 'dubiousOwnership';
+  }
+  if (/not a git repository/i.test(text)) {
+    return 'notRepo';
+  }
+  return 'gitError';
+}
+
+async function runGit(
+  cwd: string,
+  args: string[],
+  options?: GitDiscoveryOptions,
+): Promise<string> {
+  if (options?.runGit) {
+    return options.runGit(cwd, args);
+  }
+
   const { stdout } = await execFileAsync('git', args, {
     cwd,
     encoding: 'utf8',
     maxBuffer: 4 * 1024 * 1024,
+    windowsHide: true,
   });
   return stdout;
+}
+
+async function resolveGitCommonDirDetailed(
+  cwd: string,
+  options?: GitDiscoveryOptions,
+): Promise<{ commonDir?: string; errorKind?: GitErrorKind }> {
+  try {
+    const raw = (await runGit(cwd, ['rev-parse', '--git-common-dir'], options)).trim();
+    if (!raw) {
+      return {};
+    }
+    // Git returns relative '.git' in the main worktree and an absolute path in linked worktrees.
+    const resolved = path.resolve(cwd, raw);
+    return { commonDir: normalizeFsPath(resolved) };
+  } catch (error) {
+    const errorKind = classifyGitError(error);
+    if (errorKind !== 'notRepo') {
+      const { text } = extractExecErrorText(error);
+      options?.log?.(`[discovery] Git error in "${cwd}": ${text}`);
+    }
+    return { errorKind };
+  }
 }
 
 /**
  * Resolve the canonical shared `.git` directory for a folder, returning undefined
  * if the folder is not inside a Git repository.
  */
-export async function resolveGitCommonDir(cwd: string): Promise<string | undefined> {
-  try {
-    const raw = (await runGit(cwd, ['rev-parse', '--git-common-dir'])).trim();
-    if (!raw) {
-      return undefined;
-    }
-    // Git returns relative '.git' in the main worktree and an absolute path in linked worktrees.
-    const resolved = path.resolve(cwd, raw);
-    return normalizeFsPath(resolved);
-  } catch {
-    return undefined;
-  }
+export async function resolveGitCommonDir(
+  cwd: string,
+  options?: GitDiscoveryOptions,
+): Promise<string | undefined> {
+  const result = await resolveGitCommonDirDetailed(cwd, options);
+  return result.commonDir;
 }
 
 /**
  * List all Git worktrees for the repository containing `cwd`.
  */
-export async function listGitWorktrees(cwd: string): Promise<WorktreeRaw[]> {
-  const stdout = await runGit(cwd, ['worktree', 'list', '--porcelain']);
+export async function listGitWorktrees(
+  cwd: string,
+  options?: GitDiscoveryOptions,
+): Promise<WorktreeRaw[]> {
+  const stdout = await runGit(cwd, ['worktree', 'list', '--porcelain'], options);
   return parseWorktreeListPorcelain(stdout).map((entry) => ({
     ...entry,
     path: normalizeFsPath(entry.path),
@@ -148,19 +240,49 @@ function formatWorktreeLabel(wt: WorktreeRaw): string {
   return path.basename(wt.path) || wt.path;
 }
 
+function resolveEmptyDiscoveryReason(
+  folderPaths: string[],
+  errorKinds: Set<GitErrorKind>,
+  workspaceFilePath?: string,
+): EmptyDiscoveryReason {
+  if (
+    (workspaceFilePath && isWslUncPath(workspaceFilePath)) ||
+    folderPaths.some((folderPath) => isWslUncPath(folderPath))
+  ) {
+    return 'wslUnc';
+  }
+  if (errorKinds.has('gitNotFound')) {
+    return 'gitNotFound';
+  }
+  if (errorKinds.has('dubiousOwnership')) {
+    return 'dubiousOwnership';
+  }
+  if (errorKinds.has('gitError')) {
+    return 'gitError';
+  }
+  return 'none';
+}
+
 /**
- * Discover and deduplicate Git repositories across a list of workspace folder paths.
+ * Discover and deduplicate Git repositories across workspace folder paths,
+ * returning an empty-state diagnostic reason if no repositories are found.
  */
-export async function discoverRepositories(folderPaths: string[]): Promise<DiscoveredRepo[]> {
+export async function discoverRepositoriesDetailed(
+  folderPaths: string[],
+  options?: GitDiscoveryOptions,
+): Promise<DiscoveryResult> {
   const seenCommonDirs = new Map<string, string>();
+  const errorKinds = new Set<GitErrorKind>();
 
   for (const folderPath of folderPaths) {
     if (!folderPath) {
       continue;
     }
-    const commonDir = await resolveGitCommonDir(folderPath);
-    if (commonDir && !seenCommonDirs.has(commonDir)) {
-      seenCommonDirs.set(commonDir, folderPath);
+    const result = await resolveGitCommonDirDetailed(folderPath, options);
+    if (result.commonDir && !seenCommonDirs.has(result.commonDir)) {
+      seenCommonDirs.set(result.commonDir, folderPath);
+    } else if (result.errorKind) {
+      errorKinds.add(result.errorKind);
     }
   }
 
@@ -169,8 +291,12 @@ export async function discoverRepositories(folderPaths: string[]): Promise<Disco
   for (const [commonDir, sampleFolder] of seenCommonDirs.entries()) {
     let rawWorktrees: WorktreeRaw[];
     try {
-      rawWorktrees = await listGitWorktrees(sampleFolder);
-    } catch {
+      rawWorktrees = await listGitWorktrees(sampleFolder, options);
+    } catch (error) {
+      const errorKind = classifyGitError(error);
+      errorKinds.add(errorKind);
+      const { text } = extractExecErrorText(error);
+      options?.log?.(`[discovery] Failed to list worktrees for "${sampleFolder}": ${text}`);
       continue;
     }
 
@@ -202,5 +328,21 @@ export async function discoverRepositories(folderPaths: string[]): Promise<Disco
     });
   }
 
+  const emptyReason =
+    repos.length > 0
+      ? 'none'
+      : resolveEmptyDiscoveryReason(folderPaths, errorKinds, options?.workspaceFilePath);
+
+  return { repos, emptyReason };
+}
+
+/**
+ * Discover and deduplicate Git repositories across a list of workspace folder paths.
+ */
+export async function discoverRepositories(
+  folderPaths: string[],
+  options?: GitDiscoveryOptions,
+): Promise<DiscoveredRepo[]> {
+  const { repos } = await discoverRepositoriesDetailed(folderPaths, options);
   return repos;
 }

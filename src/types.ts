@@ -83,6 +83,18 @@ export interface RunningProcessInfo {
   startedAt: number;
 }
 
+export type EmptyDiscoveryReason =
+  | 'none'
+  | 'wslUnc'
+  | 'dubiousOwnership'
+  | 'gitNotFound'
+  | 'gitError';
+
+export interface DiscoveryResult {
+  repos: DiscoveredRepo[];
+  emptyReason: EmptyDiscoveryReason;
+}
+
 export interface WorktreeRunnerConfig {
   defaultPackageManager: PackageManagerName;
   packageManagerOverride: PackageManagerOverride;

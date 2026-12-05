@@ -5,6 +5,8 @@ import * as path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   discoverRepositories,
+  discoverRepositoriesDetailed,
+  isWslUncPath,
   normalizeFsPath,
   parseWorktreeListPorcelain,
   resolveGitCommonDir,
@@ -147,5 +149,88 @@ describe('discoverRepositories with real git worktrees', () => {
     expect(mainWt?.label).toBe('main');
     expect(featWt?.path).toBe(normalizeFsPath(featDir));
     expect(featWt?.label).toBe('feat/demo');
+
+    const detailed = await discoverRepositoriesDetailed([mainDir, featDir, nonGitDir]);
+    expect(detailed.repos).toHaveLength(1);
+    expect(detailed.emptyReason).toBe('none');
+  });
+});
+
+describe('isWslUncPath', () => {
+  it('detects wsl.localhost, wsl$, forward-slash, and extended UNC variants', () => {
+    expect(isWslUncPath('\\\\wsl.localhost\\Debian\\home\\user\\project')).toBe(true);
+    expect(isWslUncPath('\\\\wsl$\\Ubuntu\\home\\user')).toBe(true);
+    expect(isWslUncPath('//wsl.localhost/Debian/home/user')).toBe(true);
+    expect(isWslUncPath('//wsl$/Ubuntu-22.04/srv')).toBe(true);
+    expect(isWslUncPath('\\\\?\\UNC\\WSL.LOCALHOST\\Debian\\home\\user')).toBe(true);
+    expect(isWslUncPath('\\\\?\\unc\\wsl$\\Ubuntu\\home\\user')).toBe(true);
+  });
+
+  it('returns false for non-WSL UNC, Windows drive, POSIX, and empty paths', () => {
+    expect(isWslUncPath('\\\\fileserver\\share\\repo')).toBe(false);
+    expect(isWslUncPath('C:\\Users\\dev\\repo')).toBe(false);
+    expect(isWslUncPath('/home/user/project')).toBe(false);
+    expect(isWslUncPath('')).toBe(false);
+  });
+});
+
+describe('discoverRepositoriesDetailed empty reasons', () => {
+  it('returns wslUnc when WSL UNC folders or workspaceFilePath yield no repos', async () => {
+    const logs: string[] = [];
+    const result = await discoverRepositoriesDetailed(
+      ['\\\\wsl.localhost\\Debian\\home\\user\\project\\xc-course-dashboard-vue'],
+      {
+        log: (msg) => logs.push(msg),
+        runGit: async () => {
+          throw Object.assign(new Error('Command failed'), {
+            stderr: 'fatal: detected dubious ownership in repository',
+          });
+        },
+      },
+    );
+
+    expect(result).toEqual({ repos: [], emptyReason: 'wslUnc' });
+    expect(logs.some((line) => line.includes('dubious ownership'))).toBe(true);
+
+    const viaWorkspaceFile = await discoverRepositoriesDetailed([], {
+      workspaceFilePath: '\\\\wsl.localhost\\Debian\\home\\user\\project\\app.code-workspace',
+    });
+    expect(viaWorkspaceFile).toEqual({ repos: [], emptyReason: 'wslUnc' });
+  });
+
+  it('classifies dubiousOwnership, gitNotFound, gitError, and plain non-repo folders', async () => {
+    const dubious = await discoverRepositoriesDetailed(['/some/repo'], {
+      runGit: async () => {
+        throw Object.assign(new Error('git failed'), {
+          stderr: "fatal: detected dubious ownership in repository at '/some/repo'",
+        });
+      },
+    });
+    expect(dubious).toEqual({ repos: [], emptyReason: 'dubiousOwnership' });
+
+    const missingGit = await discoverRepositoriesDetailed(['/some/repo'], {
+      runGit: async () => {
+        throw Object.assign(new Error('spawn git ENOENT'), { code: 'ENOENT' });
+      },
+    });
+    expect(missingGit).toEqual({ repos: [], emptyReason: 'gitNotFound' });
+
+    const genericError = await discoverRepositoriesDetailed(['/some/repo'], {
+      runGit: async () => {
+        throw Object.assign(new Error('unexpected git failure'), {
+          stderr: 'fatal: unknown error',
+        });
+      },
+    });
+    expect(genericError).toEqual({ repos: [], emptyReason: 'gitError' });
+
+    const notRepo = await discoverRepositoriesDetailed(['/plain/folder'], {
+      runGit: async () => {
+        throw Object.assign(new Error('not a repo'), {
+          stderr: 'fatal: not a git repository (or any of the parent directories): .git',
+        });
+      },
+    });
+    expect(notRepo).toEqual({ repos: [], emptyReason: 'none' });
   });
 });

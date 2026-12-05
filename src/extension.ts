@@ -50,7 +50,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     processManager.onDidChangeProcesses(updateStatusBar),
     vscode.window.registerTreeDataProvider('worktreeRunner.worktrees', worktreeTreeProvider),
     vscode.window.registerTreeDataProvider('worktreeRunner.running', runningTreeProvider),
-    ...registerCommands(store, processManager),
+    ...registerCommands(store, processManager, output),
   );
 
   await store.refresh();

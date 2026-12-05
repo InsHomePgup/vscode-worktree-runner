@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { parse } from 'jsonc-parser';
 import { getConfig, togglePinScript } from '../config';
-import { resolveGitCommonDir } from '../git/worktreeDiscovery';
+import { normalizeFsPath, resolveGitCommonDir } from '../git/worktreeDiscovery';
 import { getRunScriptCommand } from '../pm/packageManagerDetector';
 import { makeProcessKey, ProcessManager } from '../runner/processManager';
 import { WorktreeStateStore } from '../state/worktreeStateStore';
@@ -175,7 +175,7 @@ async function syncCodeWorkspace(store: WorktreeStateStore): Promise<void> {
       if (!folder?.path) {
         continue;
       }
-      const absPath = path.resolve(workspaceDir, folder.path);
+      const absPath = normalizeFsPath(path.resolve(workspaceDir, folder.path));
       const commonDir = await resolveGitCommonDir(absPath);
       if (commonDir && repoCommonDirs.has(commonDir)) {
         managedFolderPaths.add(absPath);
@@ -207,10 +207,27 @@ async function syncCodeWorkspace(store: WorktreeStateStore): Promise<void> {
 export function registerCommands(
   store: WorktreeStateStore,
   processManager: ProcessManager,
+  output: vscode.OutputChannel,
 ): vscode.Disposable[] {
   return [
     vscode.commands.registerCommand('worktreeRunner.refresh', async () => {
       await store.refresh();
+    }),
+
+    vscode.commands.registerCommand('worktreeRunner.showOutput', () => {
+      output.show(true);
+    }),
+
+    vscode.commands.registerCommand('worktreeRunner.reopenInWsl', async () => {
+      const cmds = await vscode.commands.getCommands(true);
+      if (cmds.includes('remote-wsl.reopenInWSL')) {
+        await vscode.commands.executeCommand('remote-wsl.reopenInWSL');
+      } else {
+        await vscode.commands.executeCommand(
+          'workbench.extensions.search',
+          'ms-vscode-remote.remote-wsl',
+        );
+      }
     }),
 
     vscode.commands.registerCommand('worktreeRunner.runScript', async (arg?: unknown) => {

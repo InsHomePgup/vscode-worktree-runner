@@ -107,7 +107,28 @@
     "viewsWelcome": [
       {
         "view": "worktreeRunner.worktrees",
-        "contents": "No Git worktrees with workspace folders were found.\nOpen a Git repository or .code-workspace containing Git worktrees.\n[Refresh Worktrees](command:worktreeRunner.refresh)"
+        "contents": "No Git worktrees with workspace folders were found.\nOpen a Git repository or .code-workspace containing Git worktrees.\n[Refresh Worktrees](command:worktreeRunner.refresh)",
+        "when": "!worktreeRunner.emptyReason || worktreeRunner.emptyReason == 'none'"
+      },
+      {
+        "view": "worktreeRunner.worktrees",
+        "contents": "Detected a WSL path (`\\\\wsl.localhost\\...`) opened in local Windows VS Code.\nReopen this workspace via Remote - WSL (and install this extension in WSL) to discover Git worktrees.\n[Reopen in WSL](command:worktreeRunner.reopenInWsl)\n[Refresh Worktrees](command:worktreeRunner.refresh)\nNeed details? [View Output Log](command:worktreeRunner.showOutput)",
+        "when": "worktreeRunner.emptyReason == 'wslUnc'"
+      },
+      {
+        "view": "worktreeRunner.worktrees",
+        "contents": "Git blocked repository access due to dubious ownership (safe.directory).\nMark the repository directory as safe in Git, then refresh.\n[Refresh Worktrees](command:worktreeRunner.refresh)\nNeed details? [View Output Log](command:worktreeRunner.showOutput)",
+        "when": "worktreeRunner.emptyReason == 'dubiousOwnership'"
+      },
+      {
+        "view": "worktreeRunner.worktrees",
+        "contents": "Git executable was not found in PATH.\nInstall Git or update PATH, then reload VS Code.\n[Refresh Worktrees](command:worktreeRunner.refresh)\nNeed details? [View Output Log](command:worktreeRunner.showOutput)",
+        "when": "worktreeRunner.emptyReason == 'gitNotFound'"
+      },
+      {
+        "view": "worktreeRunner.worktrees",
+        "contents": "Failed to read Git worktrees for the current workspace.\nCheck the output log for the exact Git error.\n[View Output Log](command:worktreeRunner.showOutput)\n[Refresh Worktrees](command:worktreeRunner.refresh)",
+        "when": "worktreeRunner.emptyReason == 'gitError'"
       },
       {
         "view": "worktreeRunner.running",
@@ -192,9 +213,27 @@
         "title": "Sync .code-workspace Folders",
         "category": "Worktree Runner",
         "icon": "$(sync)"
+      },
+      {
+        "command": "worktreeRunner.showOutput",
+        "title": "Show Output Log",
+        "category": "Worktree Runner",
+        "icon": "$(output)"
+      },
+      {
+        "command": "worktreeRunner.reopenInWsl",
+        "title": "Reopen Workspace in WSL",
+        "category": "Worktree Runner",
+        "icon": "$(remote)"
       }
     ],
     "menus": {
+      "commandPalette": [
+        {
+          "command": "worktreeRunner.reopenInWsl",
+          "when": "worktreeRunner.emptyReason == 'wslUnc'"
+        }
+      ],
       "view/title": [
         {
           "command": "worktreeRunner.runScript",

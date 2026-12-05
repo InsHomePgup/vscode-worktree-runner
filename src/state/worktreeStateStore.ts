@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
 import { getConfig, getPinnedScriptsForWorktree } from '../config';
-import { discoverRepositories } from '../git/worktreeDiscovery';
+import { discoverRepositoriesDetailed } from '../git/worktreeDiscovery';
 import { detectPackageManager, hasNodeModules } from '../pm/packageManagerDetector';
 import { readPackageJson, sortScripts } from '../scripts/packageJsonReader';
-import type { RepoGroup, WorktreeItemData } from '../types';
+import type { EmptyDiscoveryReason, RepoGroup, WorktreeItemData } from '../types';
 
 const REFRESH_DEBOUNCE_MS = 300;
 
@@ -16,6 +16,7 @@ export class WorktreeStateStore implements vscode.Disposable {
   public readonly onDidChangeData = this._onDidChangeData.event;
 
   private repos: RepoGroup[] = [];
+  private emptyReason: EmptyDiscoveryReason = 'none';
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private refreshInFlight: Promise<void> | undefined;
   private pendingRefresh = false;
@@ -53,6 +54,10 @@ export class WorktreeStateStore implements vscode.Disposable {
     return this.repos;
   }
 
+  public getEmptyReason(): EmptyDiscoveryReason {
+    return this.emptyReason;
+  }
+
   public getAllWorktrees(): WorktreeItemData[] {
     return this.repos.flatMap((repo) => repo.worktrees);
   }
@@ -85,12 +90,24 @@ export class WorktreeStateStore implements vscode.Disposable {
   }
 
   private async doRefresh(): Promise<void> {
-    const folders = (vscode.workspace.workspaceFolders ?? [])
+    const allFolders = vscode.workspace.workspaceFolders ?? [];
+    this.output.appendLine(
+      `[discovery] Scanning ${allFolders.length} workspace folder(s): ${allFolders.map((f) => `${f.uri.scheme}:${f.uri.fsPath}`).join(', ') || '(none)'}`,
+    );
+    const folders = allFolders
       .filter((f) => f.uri.scheme === 'file')
       .map((f) => f.uri.fsPath);
 
     const config = getConfig();
-    const discoveredRepos = await discoverRepositories(folders);
+    const workspaceFilePath =
+      vscode.workspace.workspaceFile?.scheme === 'file'
+        ? vscode.workspace.workspaceFile.fsPath
+        : undefined;
+    const discovery = await discoverRepositoriesDetailed(folders, {
+      log: (msg) => this.output.appendLine(msg),
+      workspaceFilePath,
+    });
+    const discoveredRepos = discovery.repos;
 
     this.reconcileRepoWatchers(discoveredRepos.map((r) => r.commonDir));
 
@@ -131,9 +148,18 @@ export class WorktreeStateStore implements vscode.Disposable {
     });
 
     this.repos = nextRepos;
+    this.emptyReason = discovery.emptyReason;
+    await vscode.commands.executeCommand(
+      'setContext',
+      'worktreeRunner.emptyReason',
+      discovery.emptyReason,
+    );
     this.output.appendLine(
       `[discovery] Found ${nextRepos.length} repo(s), ${this.getAllWorktrees().length} worktree(s).`,
     );
+    if (nextRepos.length === 0 && discovery.emptyReason !== 'none') {
+      this.output.appendLine(`[discovery] Empty state reason: ${discovery.emptyReason}`);
+    }
     this._onDidChangeData.fire();
   }
 
@@ -151,16 +177,21 @@ export class WorktreeStateStore implements vscode.Disposable {
       if (this.repoWatchers.has(dir)) {
         continue;
       }
-      const pattern = new vscode.RelativePattern(vscode.Uri.file(dir), '{HEAD,worktrees/**}');
-      const watcher = vscode.workspace.createFileSystemWatcher(pattern);
-      const onGitChange = () => this.scheduleRefresh();
-      const combined = vscode.Disposable.from(
-        watcher,
-        watcher.onDidCreate(onGitChange),
-        watcher.onDidChange(onGitChange),
-        watcher.onDidDelete(onGitChange),
-      );
-      this.repoWatchers.set(dir, combined);
+      try {
+        const pattern = new vscode.RelativePattern(vscode.Uri.file(dir), '{HEAD,worktrees/**}');
+        const watcher = vscode.workspace.createFileSystemWatcher(pattern);
+        const onGitChange = () => this.scheduleRefresh();
+        const combined = vscode.Disposable.from(
+          watcher,
+          watcher.onDidCreate(onGitChange),
+          watcher.onDidChange(onGitChange),
+          watcher.onDidDelete(onGitChange),
+        );
+        this.repoWatchers.set(dir, combined);
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : String(error);
+        this.output.appendLine(`[discovery] Failed to watch git dir "${dir}": ${msg}`);
+      }
     }
   }
 
