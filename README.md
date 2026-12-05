@@ -6,48 +6,54 @@
 
 English | [简体中文](./README.zh-CN.md)
 
-A zero-config VS Code extension for running, stopping, and monitoring `package.json` scripts across all your Git worktrees from one sidebar—with automatic package manager detection and dedicated terminals.
+Visually and quickly run each branch's project across your Git worktrees.
+
+> **Scope**: Specifically for projects with a `package.json` (JavaScript / TypeScript / Node.js / Bun / Deno — supporting `npm`, `pnpm`, `yarn`, `bun`, and `deno`). Projects in other languages without `package.json` are not supported.
+
+## Quick Start
+
+1. **Install** from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inshomepgup.vscode-worktree-runner), [Open VSX](https://open-vsx.org/extension/inshomepgup/vscode-worktree-runner) (Cursor / Windsurf / VSCodium / Trae), or `code --install-extension inshomepgup.vscode-worktree-runner`.
+2. **Reload Window** via Command Palette (`Developer: Reload Window`).
+3. **Run multiple projects in your workspace** — open the **Worktree Runner** sidebar and click **▶** to run, restart, or stop scripts across every worktree (dedicated named terminals, auto package manager detection, and 1-click install if `node_modules` is missing).
+
+## Vite Multi-Worktree Port Example
+
+For example, if your main repo uses port `5173`, other worktrees can auto-assign ports with the following config.
+
+Keep the main repo on `5173` and give each linked worktree a stable, conflict-free port (`vite.config.ts`):
+
+```ts
+import fs from 'node:fs';
+import path from 'node:path';
+import { defineConfig } from 'vite';
+
+function getWorktreePort(basePort = 5173, range = 500): number {
+  if (process.env.PORT) return Number(process.env.PORT);
+
+  // Main repo has a `.git` directory (fixed 5173); linked worktrees have a `.git` file
+  try {
+    if (fs.statSync(path.join(process.cwd(), '.git')).isDirectory()) {
+      return basePort;
+    }
+  } catch {
+    // Fall back to path hashing (e.g. monorepo subdirectories)
+  }
+
+  let hash = 0;
+  for (const ch of process.cwd()) {
+    hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  }
+  return basePort + 1 + (hash % range);
+}
+
+export default defineConfig({
+  server: {
+    port: getWorktreePort(),
+    strictPort: false,
+  },
+});
+```
 
 ---
 
-## What It Does & Saves You
-
-Whether you're reviewing PRs, isolating features, or running parallel AI coding agents across worktrees:
-
-| Without it | With Worktree Script Runner |
-| --- | --- |
-| Repeatedly `cd`-ing across worktree folders to run scripts | Auto-discovers all worktrees (`git worktree list`) with 1-click Run / Stop / Restart from one sidebar or QuickPick |
-| Mixing up `pnpm` / `npm` / `yarn` / `bun` / `deno` across branches | Auto-detects the right package manager per worktree |
-| Losing track of which terminal runs which branch's `dev` server | Dedicated named terminals (`[branch] script`) + a **Running Processes** view with 1-click Focus, Restart, Stop, and Stop All |
-| Fresh worktrees failing to start due to missing `node_modules` | Pre-run guard prompts **Install & Run** in one click (skipped for Deno) |
-| Manually editing `.code-workspace` `folders` when worktrees change | 1-click non-destructive sync that preserves comments, formatting, `tasks`, and `settings` |
-
-Zero lock-in—no symlinks, no forced folder layout; works in both single-folder and multi-root `.code-workspace` windows.
-
----
-
-## Install & Quick Start
-
-**Requirements:** VS Code `1.93+` (or Cursor / Windsurf / VSCodium / Trae / Antigravity) and `git` available in `PATH`.
-
-### 1. Install
-- **VS Code**: Install from [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=inshomepgup.vscode-worktree-runner) (search `Git Worktree Script Runner`), or run:
-  ```bash
-  code --install-extension inshomepgup.vscode-worktree-runner
-  ```
-- **Cursor / Windsurf / VSCodium / Trae / Antigravity**: Install from [Open VSX](https://open-vsx.org/extension/inshomepgup/vscode-worktree-runner) (search `Git Worktree Script Runner`).
-
-### 2. Open your repository
-Open any folder in a Git repository (main repo, any worktree, or a `.code-workspace`) containing `package.json`. All sibling worktrees appear automatically—zero configuration needed.
-
-### 3. Run scripts
-- **Sidebar**: Click the **Worktree Runner** icon in the Activity Bar → expand a worktree under **Worktrees & Scripts** → click **▶** to run (or **Install & Run** if `node_modules` is missing).
-- **Monitor**: View, focus, restart, or stop all active scripts in **Running Processes**.
-- **QuickPick**: Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`) → **Worktree Runner: Run Script** (or click the status bar item) to fuzzy-search `[branch] script`.
-
----
-
-## Configuration & Reference
-
-- [Configuration, Commands & Reference](./docs/configuration.md) — all `worktreeRunner.*` settings, full command list, package manager detection order, `.code-workspace` sync, and local development.
-- [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [MIT License](./LICENSE)
+[Configuration & Reference](./docs/configuration.md) · [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md) · [MIT License](./LICENSE)
