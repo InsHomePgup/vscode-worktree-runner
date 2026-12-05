@@ -19,10 +19,12 @@ export interface SyncWorkspaceOptions {
 
 export interface SyncWorkspaceResult {
   content: string;
+  changed: boolean;
   addedCount: number;
   removedCount: number;
   keptExternalCount: number;
   totalFolders: number;
+  syncedFolderPaths: string[];
 }
 
 function formatRelativeFolderPath(workspaceDir: string, targetPath: string): string {
@@ -34,6 +36,25 @@ function formatRelativeFolderPath(workspaceDir: string, targetPath: string): str
     return `./${rel}`;
   }
   return rel;
+}
+
+function areFolderListsEqual(
+  existingFolders: WorkspaceFolderEntry[],
+  nextFolders: WorkspaceFolderEntry[],
+): boolean {
+  if (existingFolders.length !== nextFolders.length) {
+    return false;
+  }
+
+  for (let index = 0; index < existingFolders.length; index += 1) {
+    const existingEntry = existingFolders[index];
+    const nextEntry = nextFolders[index];
+    if (existingEntry.path !== nextEntry.path || existingEntry.name !== nextEntry.name) {
+      return false;
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -53,7 +74,7 @@ export function computeSyncedWorkspaceContent(
   const existingFolders = Array.isArray(parsed.folders) ? parsed.folders : [];
 
   const externalFolders: WorkspaceFolderEntry[] = [];
-  let previousManagedCount = 0;
+  const previousManagedPaths = new Set<string>();
 
   for (const folder of existingFolders) {
     if (!folder || typeof folder.path !== 'string') {
@@ -61,22 +82,51 @@ export function computeSyncedWorkspaceContent(
     }
     const resolved = normalizeFsPath(path.resolve(workspaceDir, folder.path));
     if (options.managedFolderPaths.has(resolved)) {
-      previousManagedCount += 1;
+      previousManagedPaths.add(resolved);
     } else {
       externalFolders.push(folder);
     }
   }
 
   const targetWorktrees = worktrees.filter(
-    (wt) => !wt.bare && (options.includeMain || !wt.isMain),
+    (worktree) => !worktree.bare && !worktree.prunable && (options.includeMain || !worktree.isMain),
   );
 
-  const syncedFolders: WorkspaceFolderEntry[] = targetWorktrees.map((wt) => ({
-    name: wt.label,
-    path: formatRelativeFolderPath(workspaceDir, wt.path),
+  const syncedFolderPaths = targetWorktrees.map((worktree) => normalizeFsPath(worktree.path));
+  const nextManagedPaths = new Set(syncedFolderPaths);
+
+  let addedCount = 0;
+  for (const folderPath of nextManagedPaths) {
+    if (!previousManagedPaths.has(folderPath)) {
+      addedCount += 1;
+    }
+  }
+
+  let removedCount = 0;
+  for (const folderPath of previousManagedPaths) {
+    if (!nextManagedPaths.has(folderPath)) {
+      removedCount += 1;
+    }
+  }
+
+  const syncedFolders: WorkspaceFolderEntry[] = targetWorktrees.map((worktree) => ({
+    name: worktree.label,
+    path: formatRelativeFolderPath(workspaceDir, worktree.path),
   }));
 
   const nextFolders: WorkspaceFolderEntry[] = [...syncedFolders, ...externalFolders];
+
+  if (areFolderListsEqual(existingFolders, nextFolders)) {
+    return {
+      content: existingContent,
+      changed: false,
+      addedCount: 0,
+      removedCount: 0,
+      keptExternalCount: externalFolders.length,
+      totalFolders: nextFolders.length,
+      syncedFolderPaths,
+    };
+  }
 
   const edits = modify(existingContent, ['folders'], nextFolders, {
     formattingOptions: {
@@ -87,13 +137,14 @@ export function computeSyncedWorkspaceContent(
   });
 
   const updatedContent = applyEdits(existingContent, edits);
-  const delta = syncedFolders.length - previousManagedCount;
 
   return {
     content: updatedContent,
-    addedCount: delta > 0 ? delta : 0,
-    removedCount: delta < 0 ? -delta : 0,
+    changed: updatedContent !== existingContent,
+    addedCount,
+    removedCount,
     keptExternalCount: externalFolders.length,
     totalFolders: nextFolders.length,
+    syncedFolderPaths,
   };
 }

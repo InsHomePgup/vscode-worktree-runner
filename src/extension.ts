@@ -4,6 +4,7 @@ import { ProcessManager } from './runner/processManager';
 import { WorktreeStateStore } from './state/worktreeStateStore';
 import { RunningTreeProvider } from './views/runningTreeProvider';
 import { WorktreeTreeProvider } from './views/worktreeTreeProvider';
+import { WorkspaceSyncService } from './workspace/workspaceSyncService';
 
 /**
  * Extension activation entry point.
@@ -14,6 +15,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const processManager = new ProcessManager(output);
   const worktreeTreeProvider = new WorktreeTreeProvider(store, processManager);
   const runningTreeProvider = new RunningTreeProvider(processManager);
+  const workspaceSyncService = new WorkspaceSyncService(context.workspaceState, output);
 
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBarItem.command = 'worktreeRunner.statusBarAction';
@@ -46,11 +48,14 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     worktreeTreeProvider,
     runningTreeProvider,
     statusBarItem,
-    store.onDidChangeData(updateStatusBar),
+    store.onDidChangeData(() => {
+      updateStatusBar();
+      void workspaceSyncService.syncActiveIfEnabled(store);
+    }),
     processManager.onDidChangeProcesses(updateStatusBar),
     vscode.window.registerTreeDataProvider('worktreeRunner.worktrees', worktreeTreeProvider),
     vscode.window.registerTreeDataProvider('worktreeRunner.running', runningTreeProvider),
-    ...registerCommands(store, processManager, output),
+    ...registerCommands(store, processManager, workspaceSyncService, output),
   );
 
   await store.refresh();

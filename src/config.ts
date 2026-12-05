@@ -22,6 +22,7 @@ export function getConfig(): WorktreeRunnerConfig {
     checkNodeModulesBeforeRun: cfg.get<boolean>('checkNodeModulesBeforeRun', true),
     revealTerminalOnRun: cfg.get<boolean>('revealTerminalOnRun', true),
     workspaceSyncIncludeMain: cfg.get<boolean>('workspaceSyncIncludeMain', true),
+    autoSyncCodeWorkspace: cfg.get<boolean>('autoSyncCodeWorkspace', false),
   };
 }
 

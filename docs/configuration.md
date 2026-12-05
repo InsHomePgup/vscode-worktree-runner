@@ -17,6 +17,7 @@ English | [简体中文](./configuration.zh-CN.md)
 | `worktreeRunner.checkNodeModulesBeforeRun` | `boolean` | `true` | Check if `node_modules` exists before running scripts (excluding Deno) and offer to install dependencies |
 | `worktreeRunner.revealTerminalOnRun` | `boolean` | `true` | Automatically focus the script's terminal when starting or restarting |
 | `worktreeRunner.workspaceSyncIncludeMain` | `boolean` | `true` | Include the main worktree folder when syncing `.code-workspace` folders |
+| `worktreeRunner.autoSyncCodeWorkspace` | `boolean` | `false` | Automatically sync Git worktrees into the active `.code-workspace` file when worktrees are added, removed, or change branches |
 
 ### Example `settings.json`
 
@@ -72,6 +73,8 @@ Running **Worktree Runner: Sync .code-workspace Folders** updates the `folders` 
 
 - Uses JSONC AST edits (`jsonc-parser`), so comments, formatting, `tasks`, `settings`, and unrelated external folders stay untouched.
 - Controlled by `worktreeRunner.workspaceSyncIncludeMain` (default `true`) to decide whether the main worktree folder is included.
+- Set `worktreeRunner.autoSyncCodeWorkspace` to `true` (default `false`) to keep the active `.code-workspace` file synchronized automatically whenever worktrees are added, removed, or change branches.
+- Prunable/bare entries are skipped and previously synced worktree folders that were removed are cleaned up automatically without touching external folders.
 
 ---
 

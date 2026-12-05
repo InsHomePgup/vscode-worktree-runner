@@ -16,6 +16,21 @@ Visually and quickly run each branch's project across your Git worktrees.
 2. **Reload Window** — press `Ctrl + Shift + P` (Windows/Linux) or `Cmd + Shift + P` (macOS), then run `Developer: Reload Window`.
 3. **Run multiple projects in your workspace** — open the **Worktree Runner** sidebar and click **▶** to run, restart, or stop scripts across every worktree (dedicated named terminals, auto package manager detection, and 1-click install if `node_modules` is missing).
 
+## Keep `.code-workspace` in Sync with Worktrees
+
+If you open multiple worktrees in a `.code-workspace` file, you can keep its `folders` list aligned with `git worktree list`:
+
+- **One-click manual sync**: click the **Sync** button in the **Worktrees & Scripts** view title bar or run **`Worktree Runner: Sync .code-workspace Folders`** from the Command Palette.
+- **Automatic sync (optional)**: enable `"worktreeRunner.autoSyncCodeWorkspace": true` (default `false`) to automatically add new worktrees, update branch names, and remove deleted managed worktrees from the active `.code-workspace` whenever your worktrees change.
+- **Non-destructive JSONC edits**: comments, formatting, `tasks`, `settings`, and unrelated external folders are always preserved. Control whether the main repo folder is included via `worktreeRunner.workspaceSyncIncludeMain` (default `true`).
+
+```json
+{
+  "worktreeRunner.autoSyncCodeWorkspace": true,
+  "worktreeRunner.workspaceSyncIncludeMain": true
+}
+```
+
 ## Vite Multi-Worktree Port Example
 
 For example, if your main repo uses port `5173`, other worktrees can auto-assign ports with the following config.

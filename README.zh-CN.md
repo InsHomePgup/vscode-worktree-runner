@@ -16,6 +16,21 @@
 2. **Reload Window**：按 `Ctrl + Shift + P`（Windows/Linux）或 `Cmd + Shift + P`（macOS），输入并执行 `Developer: Reload Window`。
 3. **运行 Workspace 里的多个项目**：打开左侧 **Worktree Runner** 侧边栏，一键运行、重启或停止各个 Worktree 下的脚本（自动识别包管理器、独立命名终端，缺 `node_modules` 时支持一键安装并启动）。
 
+## 让 `.code-workspace` 与 Git Worktree 保持一致
+
+如果你使用 `.code-workspace` 多目录工作区同时打开多个 worktree，可以让 `folders` 列表始终与 `git worktree list` 保持一致：
+
+- **一键手动同步**：点击 **Worktrees & Scripts** 视图标题栏的同步按钮，或在命令面板执行 **`Worktree Runner: Sync .code-workspace Folders`**。
+- **自动同步（可选）**：开启 `"worktreeRunner.autoSyncCodeWorkspace": true`（默认 `false`）后，增删 worktree 或切换分支时会自动更新当前 `.code-workspace`，新增目录自动加入、已删除的 worktree 自动清理。
+- **无损编辑**：基于 JSONC AST 更新，完整保留原有注释、`tasks`、`settings` 以及你手动添加的其他外部项目目录；可通过 `worktreeRunner.workspaceSyncIncludeMain`（默认 `true`）控制是否包含主仓库。
+
+```json
+{
+  "worktreeRunner.autoSyncCodeWorkspace": true,
+  "worktreeRunner.workspaceSyncIncludeMain": true
+}
+```
+
 ## Vite 多 Worktree 端口配置示例
 
 例如主仓库是5173这个port，其他worktree可以用以下配置自动分配。

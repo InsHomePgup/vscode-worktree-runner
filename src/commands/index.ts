@@ -1,16 +1,13 @@
-import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { parse } from 'jsonc-parser';
-import { getConfig, togglePinScript } from '../config';
-import { normalizeFsPath, resolveGitCommonDir } from '../git/worktreeDiscovery';
+import { togglePinScript } from '../config';
 import { getRunScriptCommand } from '../pm/packageManagerDetector';
 import { makeProcessKey, ProcessManager } from '../runner/processManager';
 import { WorktreeStateStore } from '../state/worktreeStateStore';
 import type { WorktreeItemData } from '../types';
 import { RunningProcessTreeNode } from '../views/runningTreeProvider';
 import { ScriptTreeNode, WorktreeTreeNode } from '../views/worktreeTreeProvider';
-import { computeSyncedWorkspaceContent } from '../workspace/workspaceSync';
+import { WorkspaceSyncService } from '../workspace/workspaceSyncService';
 
 interface ScriptQuickPickItem extends vscode.QuickPickItem {
   worktree: WorktreeItemData;
@@ -130,83 +127,13 @@ function resolveProcessKey(arg: unknown): string | undefined {
   return undefined;
 }
 
-async function resolveWorkspaceFileForSync(): Promise<vscode.Uri | undefined> {
-  const current = vscode.workspace.workspaceFile;
-  if (current && current.scheme === 'file' && current.fsPath.endsWith('.code-workspace')) {
-    return current;
-  }
-
-  const picked = await vscode.window.showOpenDialog({
-    canSelectFiles: true,
-    canSelectFolders: false,
-    canSelectMany: false,
-    filters: { 'VS Code Workspace': ['code-workspace'] },
-    title: 'Select .code-workspace file to sync worktree folders into',
-  });
-  return picked?.[0];
-}
-
-async function syncCodeWorkspace(store: WorktreeStateStore): Promise<void> {
-  const repos = store.getRepositories();
-  if (repos.length === 0) {
-    void vscode.window.showInformationMessage('No Git repositories found to sync.');
-    return;
-  }
-
-  const workspaceUri = await resolveWorkspaceFileForSync();
-  if (!workspaceUri) {
-    return;
-  }
-
-  const existingContent = await fs.readFile(workspaceUri.fsPath, 'utf8');
-  const workspaceDir = path.dirname(workspaceUri.fsPath);
-  const repoCommonDirs = new Set(repos.map((r) => r.commonDir));
-
-  // Identify existing folders in the workspace file that belong to the synced repos.
-  const parsed = (parse(existingContent) ?? {}) as {
-    folders?: Array<{ path?: string }>;
-  };
-  const managedFolderPaths = new Set<string>();
-  for (const wt of repos.flatMap((r) => r.worktrees)) {
-    managedFolderPaths.add(wt.path);
-  }
-  if (Array.isArray(parsed.folders)) {
-    for (const folder of parsed.folders) {
-      if (!folder?.path) {
-        continue;
-      }
-      const absPath = normalizeFsPath(path.resolve(workspaceDir, folder.path));
-      const commonDir = await resolveGitCommonDir(absPath);
-      if (commonDir && repoCommonDirs.has(commonDir)) {
-        managedFolderPaths.add(absPath);
-      }
-    }
-  }
-
-  const config = getConfig();
-  const allWorktrees = repos.flatMap((r) => r.worktrees);
-  const result = computeSyncedWorkspaceContent(
-    existingContent,
-    allWorktrees,
-    workspaceUri.fsPath,
-    {
-      includeMain: config.workspaceSyncIncludeMain,
-      managedFolderPaths,
-    },
-  );
-
-  await fs.writeFile(workspaceUri.fsPath, result.content, 'utf8');
-  void vscode.window.showInformationMessage(
-    `Synced ${path.basename(workspaceUri.fsPath)}: ${result.totalFolders} folder(s) total (+${result.addedCount} / -${result.removedCount}, kept ${result.keptExternalCount} external).`,
-  );
-}
-
 /**
  * Register all `worktreeRunner.*` commands and wire them to the store and process manager.
  */
 export function registerCommands(
   store: WorktreeStateStore,
   processManager: ProcessManager,
+  workspaceSyncService: WorkspaceSyncService,
   output: vscode.OutputChannel,
 ): vscode.Disposable[] {
   return [
@@ -349,7 +276,7 @@ export function registerCommands(
     }),
 
     vscode.commands.registerCommand('worktreeRunner.syncCodeWorkspace', async () => {
-      await syncCodeWorkspace(store);
+      await workspaceSyncService.syncInteractive(store);
     }),
 
     vscode.commands.registerCommand('worktreeRunner.statusBarAction', async () => {

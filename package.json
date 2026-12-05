@@ -407,6 +407,11 @@
           "type": "boolean",
           "default": true,
           "description": "Include the main worktree folder when syncing .code-workspace folders."
+        },
+        "worktreeRunner.autoSyncCodeWorkspace": {
+          "type": "boolean",
+          "default": false,
+          "description": "Automatically sync Git worktrees into the active .code-workspace file whenever worktrees are added, removed, or change branches."
         }
       }
     }
