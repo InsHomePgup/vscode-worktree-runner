@@ -2,6 +2,14 @@
 
 All notable changes to **Worktree Script Runner** will be documented in this file.
 
+
+## [0.1.1](https://github.com/InsHomePgup/vscode-worktree-runner/compare/v0.1.0...v0.1.1) (2026-12-05)
+
+### Documentation
+
+* simplify README quick start, add Vite port example and package.json scope ([7164a2b](https://github.com/InsHomePgup/vscode-worktree-runner/commit/7164a2bfd3bdb9b3c07e33dc977e5bf8ff72cb26))
+* streamline README and extract configuration reference ([5742681](https://github.com/InsHomePgup/vscode-worktree-runner/commit/5742681b43688d9e43da99439c06ef46b04038d9))
+
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
