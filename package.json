@@ -212,7 +212,7 @@
         "command": "worktreeRunner.syncCodeWorkspace",
         "title": "Sync .code-workspace Folders",
         "category": "Worktree Runner",
-        "icon": "$(sync)"
+        "icon": "$(folder-library)"
       },
       {
         "command": "worktreeRunner.showOutput",
@@ -407,6 +407,11 @@
           "type": "boolean",
           "default": true,
           "description": "Include the main worktree folder when syncing .code-workspace folders."
+        },
+        "worktreeRunner.workspaceSyncPruneMissingFolders": {
+          "type": "boolean",
+          "default": true,
+          "description": "Remove .code-workspace folder entries whose directories no longer exist on disk during sync."
         },
         "worktreeRunner.autoSyncCodeWorkspace": {
           "type": "boolean",

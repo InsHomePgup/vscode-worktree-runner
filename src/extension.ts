@@ -13,9 +13,13 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const output = vscode.window.createOutputChannel('Worktree Script Runner');
   const store = new WorktreeStateStore(output);
   const processManager = new ProcessManager(output);
-  const worktreeTreeProvider = new WorktreeTreeProvider(store, processManager);
-  const runningTreeProvider = new RunningTreeProvider(processManager);
   const workspaceSyncService = new WorkspaceSyncService(context.workspaceState, output);
+  const worktreeTreeProvider = new WorktreeTreeProvider(
+    store,
+    processManager,
+    workspaceSyncService,
+  );
+  const runningTreeProvider = new RunningTreeProvider(processManager);
 
   const statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBarItem.command = 'worktreeRunner.statusBarAction';

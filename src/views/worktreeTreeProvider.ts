@@ -1,15 +1,53 @@
 import * as path from 'node:path';
 import * as vscode from 'vscode';
+import { getConfig } from '../config';
 import { getRunScriptCommand } from '../pm/packageManagerDetector';
 import { makeProcessKey, ProcessManager } from '../runner/processManager';
 import { WorktreeStateStore } from '../state/worktreeStateStore';
 import type { RepoGroup, ScriptInfo, WorktreeItemData } from '../types';
+import type { WorkspaceSyncService } from '../workspace/workspaceSyncService';
 
 export type WorktreeTreeElement =
+  | ActionTreeNode
   | RepoTreeNode
   | WorktreeTreeNode
   | ScriptTreeNode
   | InfoTreeNode;
+
+export class ActionTreeNode extends vscode.TreeItem {
+  public readonly kind = 'action';
+
+  constructor(activeWorkspacePath: string | undefined, autoSyncEnabled: boolean) {
+    super('Sync .code-workspace', vscode.TreeItemCollapsibleState.None);
+    this.id = 'action:syncCodeWorkspace';
+    this.contextValue = 'action:syncCodeWorkspace';
+    this.iconPath = new vscode.ThemeIcon(
+      'folder-library',
+      new vscode.ThemeColor('textLink.foreground'),
+    );
+
+    if (activeWorkspacePath) {
+      const fileName = path.basename(activeWorkspacePath);
+      this.description = autoSyncEnabled ? `${fileName} · auto` : fileName;
+    } else {
+      this.description = 'Select .code-workspace...';
+    }
+
+    const md = new vscode.MarkdownString();
+    md.appendMarkdown('**Sync .code-workspace Folders**\n\n');
+    md.appendMarkdown('Click to sync Git worktree folders into your `.code-workspace` file.\n');
+    if (activeWorkspacePath) {
+      md.appendMarkdown(`\n- **Active file**: \`${activeWorkspacePath}\`\n`);
+      md.appendMarkdown(`- **Auto-sync**: ${autoSyncEnabled ? 'Enabled' : 'Disabled'}\n`);
+    }
+    this.tooltip = md;
+
+    this.command = {
+      command: 'worktreeRunner.syncCodeWorkspace',
+      title: 'Sync .code-workspace Folders',
+    };
+  }
+}
 
 export class RepoTreeNode extends vscode.TreeItem {
   public readonly kind = 'repo';
@@ -173,6 +211,7 @@ export class WorktreeTreeProvider
   constructor(
     private readonly store: WorktreeStateStore,
     private readonly processManager: ProcessManager,
+    private readonly workspaceSyncService: WorkspaceSyncService,
   ) {
     this.disposables.push(
       this._onDidChangeTreeData,
@@ -192,19 +231,26 @@ export class WorktreeTreeProvider
       if (repos.length === 0) {
         return [];
       }
+      const actionNode = new ActionTreeNode(
+        this.workspaceSyncService.getActiveCodeWorkspaceUri()?.fsPath,
+        getConfig().autoSyncCodeWorkspace,
+      );
       if (repos.length === 1) {
         const onlyRepo = repos[0];
         const autoExpand = onlyRepo.worktrees.length === 1;
-        return onlyRepo.worktrees.map(
-          (wt) =>
-            new WorktreeTreeNode(
-              wt,
-              this.processManager.getRunningCountForWorktree(wt.path),
-              autoExpand,
-            ),
-        );
+        return [
+          actionNode,
+          ...onlyRepo.worktrees.map(
+            (wt) =>
+              new WorktreeTreeNode(
+                wt,
+                this.processManager.getRunningCountForWorktree(wt.path),
+                autoExpand,
+              ),
+          ),
+        ];
       }
-      return repos.map((repo) => new RepoTreeNode(repo));
+      return [actionNode, ...repos.map((repo) => new RepoTreeNode(repo))];
     }
 
     if (element.kind === 'repo') {

@@ -1,12 +1,15 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
-import { parse } from 'jsonc-parser';
 import { getConfig } from '../config';
-import { normalizeFsPath, resolveGitCommonDir } from '../git/worktreeDiscovery';
+import { normalizeFsPath } from '../git/worktreeDiscovery';
 import type { WorktreeStateStore } from '../state/worktreeStateStore';
 import type { RepoGroup } from '../types';
-import { computeSyncedWorkspaceContent, type SyncWorkspaceResult } from './workspaceSync';
+import {
+  computeSyncedWorkspaceContent,
+  inspectExistingWorkspaceFolders,
+  type SyncWorkspaceResult,
+} from './workspaceSync';
 
 const SYNCED_FOLDERS_STATE_KEY = 'worktreeRunner.syncedWorkspaceFolders';
 
@@ -98,35 +101,26 @@ export class WorkspaceSyncService {
     try {
       const normalizedWorkspacePath = normalizeFsPath(workspaceUri.fsPath);
       const existingContent = await fs.readFile(workspaceUri.fsPath, 'utf8');
-      const workspaceDir = path.dirname(workspaceUri.fsPath);
       const repoCommonDirs = new Set(repos.map((repo) => repo.commonDir));
 
-      const managedFolderPaths = new Set<string>();
+      const initialManagedPaths = new Set<string>();
       for (const worktree of repos.flatMap((repo) => repo.worktrees)) {
-        managedFolderPaths.add(normalizeFsPath(worktree.path));
+        initialManagedPaths.add(normalizeFsPath(worktree.path));
       }
 
       for (const trackedPath of this.getTrackedFolderPaths(normalizedWorkspacePath)) {
-        managedFolderPaths.add(trackedPath);
-      }
-
-      const parsed = (parse(existingContent) ?? {}) as {
-        folders?: Array<{ path?: string }>;
-      };
-      if (Array.isArray(parsed.folders)) {
-        for (const folder of parsed.folders) {
-          if (!folder?.path) {
-            continue;
-          }
-          const absPath = normalizeFsPath(path.resolve(workspaceDir, folder.path));
-          const commonDir = await resolveGitCommonDir(absPath);
-          if (commonDir && repoCommonDirs.has(commonDir)) {
-            managedFolderPaths.add(absPath);
-          }
-        }
+        initialManagedPaths.add(trackedPath);
       }
 
       const config = getConfig();
+      const { managedFolderPaths, missingFolderPaths } = await inspectExistingWorkspaceFolders({
+        existingContent,
+        workspaceFilePath: workspaceUri.fsPath,
+        repoCommonDirs,
+        initialManagedPaths,
+        pruneMissingFolders: config.workspaceSyncPruneMissingFolders,
+      });
+
       const allWorktrees = repos.flatMap((repo) => repo.worktrees);
       const result = computeSyncedWorkspaceContent(
         existingContent,
@@ -135,6 +129,7 @@ export class WorkspaceSyncService {
         {
           includeMain: config.workspaceSyncIncludeMain,
           managedFolderPaths,
+          missingFolderPaths,
         },
       );
 

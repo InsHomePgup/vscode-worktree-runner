@@ -103,5 +103,6 @@ export interface WorktreeRunnerConfig {
   checkNodeModulesBeforeRun: boolean;
   revealTerminalOnRun: boolean;
   workspaceSyncIncludeMain: boolean;
+  workspaceSyncPruneMissingFolders: boolean;
   autoSyncCodeWorkspace: boolean;
 }

@@ -20,14 +20,15 @@ Visually and quickly run each branch's project across your Git worktrees.
 
 If you open multiple worktrees in a `.code-workspace` file, you can keep its `folders` list aligned with `git worktree list`:
 
-- **One-click manual sync**: click the **Sync** button in the **Worktrees & Scripts** view title bar or run **`Worktree Runner: Sync .code-workspace Folders`** from the Command Palette.
+- **One-click manual sync**: click **Sync .code-workspace** at the top of the **Worktrees & Scripts** view (or the sync icon in the view title bar) or run **`Worktree Runner: Sync .code-workspace Folders`** from the Command Palette.
 - **Automatic sync (optional)**: enable `"worktreeRunner.autoSyncCodeWorkspace": true` (default `false`) to automatically add new worktrees, update branch names, and remove deleted managed worktrees from the active `.code-workspace` whenever your worktrees change.
-- **Non-destructive JSONC edits**: comments, formatting, `tasks`, `settings`, and unrelated external folders are always preserved. Control whether the main repo folder is included via `worktreeRunner.workspaceSyncIncludeMain` (default `true`).
+- **Non-destructive JSONC edits**: comments, formatting, `tasks`, `settings`, and existing unrelated external folders are always preserved. Control whether the main repo folder is included via `worktreeRunner.workspaceSyncIncludeMain` (default `true`), and whether non-existent folders are pruned via `worktreeRunner.workspaceSyncPruneMissingFolders` (default `true`).
 
 ```json
 {
   "worktreeRunner.autoSyncCodeWorkspace": true,
-  "worktreeRunner.workspaceSyncIncludeMain": true
+  "worktreeRunner.workspaceSyncIncludeMain": true,
+  "worktreeRunner.workspaceSyncPruneMissingFolders": true
 }
 ```
 

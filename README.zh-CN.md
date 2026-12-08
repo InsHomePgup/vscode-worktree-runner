@@ -20,14 +20,15 @@
 
 如果你使用 `.code-workspace` 多目录工作区同时打开多个 worktree，可以让 `folders` 列表始终与 `git worktree list` 保持一致：
 
-- **一键手动同步**：点击 **Worktrees & Scripts** 视图标题栏的同步按钮，或在命令面板执行 **`Worktree Runner: Sync .code-workspace Folders`**。
+- **一键手动同步**：点击 **Worktrees & Scripts** 面板顶部的 **Sync .code-workspace** 按钮（或视图标题栏图标），或在命令面板执行 **`Worktree Runner: Sync .code-workspace Folders`**。
 - **自动同步（可选）**：开启 `"worktreeRunner.autoSyncCodeWorkspace": true`（默认 `false`）后，增删 worktree 或切换分支时会自动更新当前 `.code-workspace`，新增目录自动加入、已删除的 worktree 自动清理。
-- **无损编辑**：基于 JSONC AST 更新，完整保留原有注释、`tasks`、`settings` 以及你手动添加的其他外部项目目录；可通过 `worktreeRunner.workspaceSyncIncludeMain`（默认 `true`）控制是否包含主仓库。
+- **无损编辑**：基于 JSONC AST 更新，完整保留原有注释、`tasks`、`settings` 以及磁盘上仍存在的其他外部项目目录；可通过 `worktreeRunner.workspaceSyncIncludeMain`（默认 `true`）控制是否包含主仓库，通过 `worktreeRunner.workspaceSyncPruneMissingFolders`（默认 `true`）自动清理已从磁盘删除的失效目录。
 
 ```json
 {
   "worktreeRunner.autoSyncCodeWorkspace": true,
-  "worktreeRunner.workspaceSyncIncludeMain": true
+  "worktreeRunner.workspaceSyncIncludeMain": true,
+  "worktreeRunner.workspaceSyncPruneMissingFolders": true
 }
 ```
 

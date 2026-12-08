@@ -17,6 +17,7 @@
 | `worktreeRunner.checkNodeModulesBeforeRun` | `boolean` | `true` | 运行脚本前是否检查 `node_modules`（Deno 除外）并提示安装依赖 |
 | `worktreeRunner.revealTerminalOnRun` | `boolean` | `true` | 启动或重启脚本后是否自动聚焦对应终端 |
 | `worktreeRunner.workspaceSyncIncludeMain` | `boolean` | `true` | 同步 `.code-workspace` 文件夹时是否包含主仓库目录 |
+| `worktreeRunner.workspaceSyncPruneMissingFolders` | `boolean` | `true` | 同步时自动清理磁盘上已不存在的 `.code-workspace` 失效目录项 |
 | `worktreeRunner.autoSyncCodeWorkspace` | `boolean` | `false` | 在增删 worktree 或切换分支时，自动将 Git worktree 同步到当前打开的 `.code-workspace` 文件 |
 
 ### `settings.json` 配置示例
@@ -71,10 +72,11 @@
 
 执行 **Worktree Runner: Sync .code-workspace Folders** 会读取 `git worktree list` 并更新 `.code-workspace` 文件中的 `folders`：
 
-- 基于 JSONC AST 编辑（`jsonc-parser`），完整保留原有注释、格式化、自定义 `tasks`、`settings` 及其他外部文件夹。
+- 基于 JSONC AST 编辑（`jsonc-parser`），完整保留原有注释、格式化、自定义 `tasks`、`settings` 及磁盘上仍存在的外部目录。
 - 可通过 `worktreeRunner.workspaceSyncIncludeMain`（默认 `true`）控制是否包含主仓库目录。
+- 可通过 `worktreeRunner.workspaceSyncPruneMissingFolders`（默认 `true`）自动移除磁盘上已不存在的目录项（包含插件尚未记录过的历史已删 worktree），同时完整保留仍存在的外部目录。
 - 将 `worktreeRunner.autoSyncCodeWorkspace` 设为 `true`（默认 `false`）后，增删 worktree 或切换分支时会自动同步当前激活的 `.code-workspace` 文件。
-- 自动跳过 `bare` / `prunable` 失效条目，并精准清理先前同步过但已被删除的 worktree 目录，绝不误删外部文件夹。
+- 自动跳过 `bare` / `prunable` 失效条目，并精准清理先前同步过或已失效的目录，绝不误删仍存在的外部文件夹。
 
 ---
 
